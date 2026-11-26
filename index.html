@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PacketPulse SOC</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>PacketPulse SOC</h1>
+    <p class="subtitle">Local-first network traffic triage & anomaly workbench for cybersecurity students and SOC analysts</p>
+  </header>
+
+  <div class="privacy-banner" role="region" aria-label="Privacy notice">
+    <strong>Privacy:</strong> Your packet capture data is analysed locally in your browser and is not uploaded anywhere.
+  </div>
+
+  <div class="container">
+    <!-- Upload Section -->
+    <section class="card upload-section" aria-labelledby="upload-heading">
+      <h2 id="upload-heading">Upload Wireshark CSV</h2>
+      <p class="hint">Drag and drop a Wireshark CSV export here, or click to browse.</p>
+      <label class="drop-zone" id="drop-zone" tabindex="0" role="button" aria-label="Drop zone for CSV file">
+        <input type="file" id="csv-file" accept=".csv" hidden aria-hidden="true">
+        <span class="drop-text">&#128228; Drop CSV here or click to select</span>
+      </label>
+      <div id="upload-feedback" class="feedback" aria-live="polite" hidden></div>
+    </section>
+
+    <!-- File Info -->
+    <section class="card file-info" id="file-info" hidden aria-labelledby="file-info-heading">
+      <h3 id="file-info-heading">File Information</h3>
+      <div class="info-grid">
+        <div class="info-item"><span class="label">Filename:</span> <span id="info-filename" class="value"></span></div>
+        <div class="info-item"><span class="label">Packets loaded:</span> <span id="info-packet-count" class="value"></span></div>
+        <div class="info-item"><span class="label">Parse status:</span> <span id="info-parse-status" class="value"></span></div>
+        <div class="info-item"><span class="label">Missing fields:</span> <span id="info-missing-fields" class="value"></span></div>
+      </div>
+    </section>
+
+    <!-- Sample Data -->
+    <section class="card samples-section" aria-labelledby="samples-heading">
+      <h2 id="samples-heading">Test with Sample Data</h2>
+      <p class="samples-hint">Load demo data to see PacketPulse SOC in action without uploading a file. Each capture is labelled "Demo Data".</p>
+      <div class="sample-buttons">
+        <button type="button" class="btn-sample" data-sample="normal">Load Normal Sample</button>
+        <button type="button" class="btn-sample" data-sample="high-volume">Load Suspicious Sample</button>
+        <button type="button" class="btn-sample" data-sample="mixed">Load Mixed SOC Lab</button>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section class="card settings-section" aria-labelledby="settings-heading">
+      <h2 id="settings-heading">Detection Settings</h2>
+      <p class="hint">These are educational defaults, not universal security thresholds. Adjust based on your environment.</p>
+      <div class="settings-grid">
+        <div class="setting-item">
+          <label for="threshold-volume">High packet volume (packets per source):</label>
+          <input type="number" id="threshold-volume" value="50" min="1">
+        </div>
+        <div class="setting-item">
+          <label for="threshold-destinations">Unique destinations (possible scanning):</label>
+          <input type="number" id="threshold-destinations" value="10" min="1">
+        </div>
+        <div class="setting-item">
+          <label for="threshold-ports">Unique destination ports (possible port scanning):</label>
+          <input type="number" id="threshold-ports" value="10" min="1">
+        </div>
+        <div class="setting-item">
+          <label for="threshold-icmp">ICMP packets per source:</label>
+          <input type="number" id="threshold-icmp" value="30" min="1">
+        </div>
+        <div class="setting-item">
+          <label for="threshold-dns">DNS packets per source:</label>
+          <input type="number" id="threshold-dns" value="30" min="1">
+        </div>
+        <div class="setting-item">
+          <label for="threshold-repeated">Repeated source-to-destination packets:</label>
+          <input type="number" id="threshold-repeated" value="40" min="1">
+        </div>
+      </div>
+      <button type="button" id="reset-defaults" class="btn-reset">Reset Defaults</button>
+      <p class="note">Thresholds should be adjusted based on the environment. A busy server may legitimately generate thousands of packets, while the same activity from another endpoint might deserve investigation.</p>
+    </section>
+
+    <!-- Dashboard -->
+    <section class="card dashboard-section" id="dashboard" hidden aria-labelledby="dashboard-heading">
+      <h2 id="dashboard-heading">Network Overview</h2>
+      <div class="summary-cards">
+        <div class="summary-card"><div class="card-value" id="dash-total-packets">0</div><div class="card-label">Total Packets</div></div>
+        <div class="summary-card"><div class="card-value" id="dash-unique-sources">0</div><div class="card-label">Unique Source Hosts</div></div>
+        <div class="summary-card"><div class="card-value" id="dash-unique-dests">0</div><div class="card-label">Unique Destination Hosts</div></div>
+        <div class="summary-card"><div class="card-value" id="dash-top-source">—</div><div class="card-label">Most Active Source</div></div>
+        <div class="summary-card"><div class="card-value" id="dash-top-dest">—</div><div class="card-label">Most Contacted Destination</div></div>
+        <div class="summary-card"><div class="card-value" id="dash-top-protocol">—</div><div class="card-label">Most Common Protocol</div></div>
+        <div class="summary-card"><div class="card-value" id="dash-avg-length">—</div><div class="card-label">Average Packet Length</div></div>
+      </div>
+      <div class="dashboard-charts">
+        <div class="chart-section">
+          <h3>Top Source Hosts</h3>
+          <div class="bar-chart" id="chart-top-sources"></div>
+        </div>
+        <div class="chart-section">
+          <h3>Top Destinations</h3>
+          <div class="bar-chart" id="chart-top-dests"></div>
+        </div>
+        <div class="chart-section">
+          <h3>Protocol Distribution</h3>
+          <div class="bar-chart" id="chart-protocols"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filters -->
+    <section class="card filters-section" id="filters" hidden aria-labelledby="filters-heading">
+      <h2 id="filters-heading">Filters &amp; Search</h2>
+      <div class="filter-grid">
+        <div class="filter-item">
+          <label for="filter-source">Source IP:</label>
+          <input type="text" id="filter-source" placeholder="Filter by source...">
+        </div>
+        <div class="filter-item">
+          <label for="filter-dest">Destination IP:</label>
+          <input type="text" id="filter-dest" placeholder="Filter by destination...">
+        </div>
+        <div class="filter-item">
+          <label for="filter-protocol">Protocol:</label>
+          <select id="filter-protocol"><option value="">All Protocols</option></select>
+        </div>
+        <div class="filter-item">
+          <label for="filter-severity">Alert Severity:</label>
+          <select id="filter-severity"><option value="">All Severities</option><option value="Informational">Informational</option><option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option></select>
+        </div>
+        <div class="filter-item search-item">
+          <label for="filter-search">Search:</label>
+          <input type="text" id="filter-search" placeholder="Search alerts...">
+        </div>
+      </div>
+      <button type="button" id="clear-filters" class="btn-clear">Clear Filters</button>
+      <div id="filter-count" class="filter-count"></div>
+    </section>
+
+    <!-- Alerts -->
+    <section class="card alerts-section" id="alerts" hidden aria-labelledby="alerts-heading">
+      <h2 id="alerts-heading">Alerts &amp; Investigation Leads</h2>
+      <p class="alerts-hint">Alerts indicate activity worth investigating. They do NOT prove malicious behaviour.</p>
+      <div id="investigation-score" class="score-box" role="region" aria-label="Investigation score"></div>
+      <div class="table-wrapper">
+        <table class="alerts-table" id="alerts-table" aria-label="Alerts list">
+          <thead>
+            <tr>
+              <th>Alert Name</th>
+              <th>Severity</th>
+              <th>Source Host</th>
+              <th>Destination Host</th>
+              <th>Observed Activity</th>
+              <th>Configured Threshold</th>
+              <th>Why This Could Matter</th>
+              <th>Possible Benign Explanations</th>
+              <th>Suggested Investigation</th>
+            </tr>
+          </thead>
+          <tbody id="alerts-body"></tbody>
+        </table>
+      </div>
+      <div id="no-alerts" class="no-alerts" hidden>No alerts detected for this capture.</div>
+    </section>
+
+    <!-- Education -->
+    <section class="card education-section" aria-labelledby="education-heading">
+      <h2 id="education-heading">How to Think Like an Analyst</h2>
+      <ol class="analyst-steps">
+        <li>Observe unusual behaviour.</li>
+        <li>Identify the source and destination.</li>
+        <li>Determine which protocol is involved.</li>
+        <li>Establish whether the activity is expected.</li>
+        <li>Look for supporting indicators.</li>
+        <li>Correlate with other security telemetry.</li>
+        <li>Decide whether further investigation is required.</li>
+      </ol>
+      <div class="education-callout">
+        <strong>Key lesson:</strong> An anomaly is a starting point for investigation, not proof of compromise.
+      </div>
+    </section>
+
+    <!-- Wireshark Instructions -->
+    <section class="card wireshark-section" aria-labelledby="wireshark-heading">
+      <h2 id="wireshark-heading">How to Export from Wireshark</h2>
+      <ol class="wireshark-steps">
+        <li>Open Wireshark.</li>
+        <li>Capture traffic in an authorised environment.</li>
+        <li>Stop the capture.</li>
+        <li>Go to File &rarr; Export Packet Dissections &rarr; As CSV.</li>
+        <li>Select "Packet list lines" and save the file.</li>
+        <li>Upload the CSV into this tool.</li>
+      </ol>
+      <div class="wireshark-warning">
+        <strong>Authorisation notice:</strong> Only capture traffic from systems and networks you own or are authorised to monitor.
+      </div>
+    </section>
+
+    <!-- Disclaimer -->
+    <section class="card disclaimer-section">
+      <h2>Disclaimer</h2>
+      <p><strong>Educational network triage tool.</strong> Alerts indicate activity worth investigating and do not prove malicious behaviour.</p>
+      <p><strong>Only analyse traffic from systems and networks you own or are authorised to monitor.</strong></p>
+      <p>This tool does not replace Wireshark, IDS, SIEM, or professional network monitoring. It does not perform malware analysis.</p>
+    </section>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
